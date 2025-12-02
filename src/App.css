@@ -1,0 +1,24 @@
+/* Add to your CSS file */
+:root {
+  --background: #ffffff;
+  --text-primary: #0f0f0f;
+  --text-secondary: #4e4e4e;
+  --accent: #dfb017;
+  --border: #e1e1e1;
+  --card-bg: #ffffff;
+}
+
+[data-theme='dark'] {
+  --background: #05010a;
+  --text-primary: #f2f2f2;
+  --text-secondary: #a7a4a4;
+  --accent: #6a5acd;
+  --border: #696969;
+  --card-bg: #1a1a1a;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text-primary);
+  transition: all 0.5s ease-in-out;
+}
