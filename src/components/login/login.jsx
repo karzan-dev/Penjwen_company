@@ -21,18 +21,12 @@ export default function Login() {
     e.preventDefault();
     setIsLoading(true);
 
-try {
-  const res = await axios.post(
-    `${import.meta.env.VITE_BASE_PATH}/login`,
-    {
-      email: formData.username,
-      password: formData.password,
-      jop: formData.job,
-    }
-  );
-
-
-  console.log(import.meta.env.VITE_API_URL);
+    try {
+      const res = await axios.post("https://bloks-lms.ct.ws/api/login", {
+        email: formData.username,
+        password: formData.password,
+        jop: formData.job,
+      });
 
       console.log("Login successful:", res.data);
       localStorage.setItem("info",res.data);
