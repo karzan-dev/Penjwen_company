@@ -27,6 +27,7 @@ export default function Login() {
         password: formData.password,
         jop: formData.job,
       });
+console.log(import.meta.env.VITE_API_URL);
 
       console.log("Login successful:", res.data);
       localStorage.setItem("info",res.data);
