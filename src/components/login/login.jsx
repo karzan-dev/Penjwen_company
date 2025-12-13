@@ -31,6 +31,9 @@ try {
     }
   );
 
+
+  console.log(import.meta.env.VITE_API_URL);
+
       console.log("Login successful:", res.data);
       localStorage.setItem("info",res.data);
       localStorage.setItem("token", res.data.token);
