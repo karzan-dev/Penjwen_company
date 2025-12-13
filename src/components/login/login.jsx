@@ -23,7 +23,7 @@ export default function Login() {
 
 try {
   const res = await axios.post(
-    `${import.meta.env.VITE_API_URL}/login`,
+    `${import.meta.env.VITE_BASE_PATH}/login`,
     {
       email: formData.username,
       password: formData.password,
