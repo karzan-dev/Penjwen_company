@@ -22,12 +22,12 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      const res = await axios.post("https://bloks-lms.ct.ws/api/login", {
+      const res = await axios.post("https://bloks-lms.ct.ws/login", {
         email: formData.username,
         password: formData.password,
         jop: formData.job,
       });
-console.log(import.meta.env.VITE_API_URL);
+
 
       console.log("Login successful:", res.data);
       localStorage.setItem("info",res.data);
@@ -59,7 +59,7 @@ console.log(import.meta.env.VITE_API_URL);
       setIsLoading(false);
     }
   };
-
+console.log(import.meta.env.VITE_API_URL);
   return (
     <div
       className="min-h-screen w-full bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center p-4 relative overflow-hidden"
