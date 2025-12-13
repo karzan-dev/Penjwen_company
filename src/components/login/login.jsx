@@ -21,12 +21,15 @@ export default function Login() {
     e.preventDefault();
     setIsLoading(true);
 
-    try {
-      const res = await axios.post("http://127.0.0.1:8000/api/login", {
-        email: formData.username,
-        password: formData.password,
-        jop: formData.job,
-      });
+try {
+  const res = await axios.post(
+    `${import.meta.env.VITE_API_URL}/login`,
+    {
+      email: formData.username,
+      password: formData.password,
+      jop: formData.job,
+    }
+  );
 
       console.log("Login successful:", res.data);
       localStorage.setItem("info",res.data);
