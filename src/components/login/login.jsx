@@ -22,7 +22,7 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      const res = await axios.post("https://bloks-lms.ct.ws/login", {
+      const res = await axios.post("https://bloks-lms.ct.ws/api/login", {
         email: formData.username,
         password: formData.password,
         jop: formData.job,
