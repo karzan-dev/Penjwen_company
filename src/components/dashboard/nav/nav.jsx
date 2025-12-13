@@ -194,7 +194,7 @@ export default function Nav() {
                 <Link 
                   key={link.to} 
                   to={link.to} 
-                  className={`flex items-center gap-3 p-3 rounded-lg transition-all duration-200 group ${darkMode ? "hover:bg-gray-700" : "hover:bg-gray-100"} ${isActive ? "bg-blue-700 text-blue-100 border-r-2 border-blue-500" : ""}`}
+                  className={`flex items-center gap-3 p-3 rounded-lg transition-all duration-200 group ${darkMode ? "hover:bg-gray-700" : "hover:bg-gray-500 hover:text-white"} ${isActive ? "bg-blue-700 text-blue-100 border-r-2 border-blue-500" : ""}`}
                   onClick={() => setSidebarOpen(false)}
                 >
                   <Icon size={20} className={`flex-shrink-0 ${isActive ? "scale-110" : "group-hover:scale-105"} transition-transform`} />

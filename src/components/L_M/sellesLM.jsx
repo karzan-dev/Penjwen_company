@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { formatNumber } from 'chart.js/helpers';
 
 const SalesFormLM = () => {
   const [formData, setFormData] = useState({
@@ -48,15 +49,10 @@ const SalesFormLM = () => {
   const [filterPaymentType, setFilterPaymentType] = useState('');
   const [filteredSales, setFilteredSales] = useState([]);
 
-  // Auto Load More states
-  const [autoLoadPage, setAutoLoadPage] = useState(1);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [allSales, setAllSales] = useState([]);
-
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
 
   // Receipt state
   const [selectedSaleForReceipt, setSelectedSaleForReceipt] = useState(null);
@@ -110,21 +106,12 @@ const SalesFormLM = () => {
   const [customerReceiptSeries, setCustomerReceiptSeries] = useState({});
   const [gift, setGift] = useState(0);
 
-  // Server-side pagination states
-  const [totalItems, setTotalItems] = useState(0);
-  const [isLoadingSales, setIsLoadingSales] = useState(false);
-  const [totalPages, setTotalPages] = useState(1);
-
-  // Ref for scroll detection
-  const tableContainerRef = useRef(null);
-  const observerRef = useRef(null);
-
   // Image modal states
   const [showImageModal, setShowImageModal] = useState(false);
   const [selectedWasl, setSelectedWasl] = useState(null);
 
   // Safe array check for rendering
-  const safeSales = Array.isArray(allSales) ? allSales : [];
+  const safeSales = Array.isArray(sales) ? sales : [];
 
   // Alert system
   const showAlert = (message, type = 'success', duration = 4000) => {
@@ -238,29 +225,29 @@ const SalesFormLM = () => {
       setCapturedImage(null);
     }
   };
-const removeWaslPhoto = async () => {
-  try {
-    if (editingSale?.id) {
-      console.log("🧹 Resetting wasl for sale ID:", editingSale.id);
 
-      // Send request to Laravel to delete the image and reset to default
-      await axios.put(`http://127.0.0.1:8000/api/sales/waslm/${editingSale.id}`);
+  const removeWaslPhoto = async () => {
+    try {
+      if (editingSale?.id) {
+        console.log("🧹 Resetting wasl for sale ID:", editingSale.id);
+
+        // Send request to Laravel to delete the image and reset to default
+        await axios.put(`http://127.0.0.1:8000/api/sales/waslm/${editingSale.id}`);
+      }
+
+      // Update frontend state
+      setFormData(prev => ({
+        ...prev,
+        wasl: 'receipts_manualm/default.png'
+      }));
+
+      setCapturedImage(null);
+      showAlert('🗑️ وێنەی واسڵ سڕایەوە و بۆ default گۆڕدرا', 'info');
+    } catch (error) {
+      console.error('❌ Error resetting wasl:', error);
+      showAlert('❌ هەڵە لە سڕینەوەی وێنەی واسڵ', 'error');
     }
-
-    // Update frontend state
-    setFormData(prev => ({
-      ...prev,
-      wasl: 'receipts_manualm/default.png'
-    }));
-
-    setCapturedImage(null);
-    showAlert('🗑️ وێنەی واسڵ سڕایەوە و بۆ default گۆڕدرا', 'info');
-  } catch (error) {
-    console.error('❌ Error resetting wasl:', error);
-    showAlert('❌ هەڵە لە سڕینەوەی وێنەی واسڵ', 'error');
-  }
-};
-
+  };
 
   const handleWasliDasti = () => {
     startCamera();
@@ -384,95 +371,33 @@ const removeWaslPhoto = async () => {
     setSelectedCarSuggestionIndex(-1);
   };
 
-  // Load sales data
-  const loadSales = async (page = 1, append = false) => {
+  // Load sales data - MODIFIED: Load all sales at once
+  const loadSales = async () => {
     try {
-      if (page === 1) {
-        setIsLoadingSales(true);
-      } else {
-        setIsLoadingMore(true);
-      }
-
-      const response = await axios.get(`http://127.0.0.1:8000/api/saleslm?page=${page}&per_page=${itemsPerPage}`);
+      const response = await axios.get('http://127.0.0.1:8000/api/saleslm');
       let newSales = [];
       
       if (response.data && response.data.data) {
         newSales = response.data.data;
-        setTotalItems(response.data.total || response.data.data.length);
-        setTotalPages(response.data.last_page || Math.ceil((response.data.total || response.data.data.length) / itemsPerPage));
       } else if (response.data && Array.isArray(response.data)) {
         newSales = response.data;
-        setTotalItems(response.data.length);
-        setTotalPages(Math.ceil(response.data.length / itemsPerPage));
       } else {
         newSales = [];
-        setTotalItems(0);
-        setTotalPages(1);
       }
 
-      if (append) {
-        setAllSales(prev => [...prev, ...newSales]);
-      } else {
-        setAllSales(newSales);
-        setCurrentPage(page);
-      }
-
-      if (!newSales || newSales.length === 0 || newSales.length < itemsPerPage) {
-        setHasMore(false);
-      } else {
-        setHasMore(true);
-      }
+      setSales(newSales);
 
     } catch (error) {
       console.error('Error loading sales:', error);
       showAlert('هەڵە لە بارکردنی فرۆشتنەکان', 'error');
-      setAllSales([]);
-      setTotalItems(0);
-      setTotalPages(1);
-    } finally {
-      setIsLoadingSales(false);
-      setIsLoadingMore(false);
+      setSales([]);
     }
   };
 
   // Load initial sales
   useEffect(() => {
-    loadSales(1, false);
+    loadSales();
   }, []);
-
-  // Auto load more when scrolling
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasMore && !isLoadingMore && !isLoadingSales) {
-          loadMoreData();
-        }
-      },
-      {
-        root: null,
-        rootMargin: '100px',
-        threshold: 0.1,
-      }
-    );
-
-    if (observerRef.current) {
-      observer.observe(observerRef.current);
-    }
-
-    return () => {
-      if (observerRef.current) {
-        observer.unobserve(observerRef.current);
-      }
-    };
-  }, [hasMore, isLoadingMore, isLoadingSales]);
-
-  const loadMoreData = () => {
-    if (hasMore && !isLoadingMore && !isLoadingSales) {
-      const nextPage = currentPage + 1;
-      setCurrentPage(nextPage);
-      loadSales(nextPage, true);
-    }
-  };
 
   // Load blocks data based on unit value
   useEffect(() => {
@@ -643,21 +568,54 @@ const removeWaslPhoto = async () => {
     setFilteredSales(filtered);
   }, [safeSales, filterDate, filterCustomer, filterDriverOrCar, filterPaymentType]);
 
+  // Pagination calculations
+  useEffect(() => {
+    const displaySales = filteredSales.length > 0 ? filteredSales : safeSales;
+    const totalPages = Math.ceil(displaySales.length / itemsPerPage);
+    setTotalPages(totalPages || 1);
+    
+    // Reset to page 1 if current page is greater than total pages
+    if (currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [filteredSales, safeSales, itemsPerPage, currentPage]);
+
+  // Get current sales for pagination
+  const getCurrentPageSales = () => {
+    const displaySales = filteredSales.length > 0 ? filteredSales : safeSales;
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return displaySales.slice(startIndex, endIndex);
+  };
+
+  // Pagination handlers
+  const goToPage = (pageNumber) => {
+    if (pageNumber >= 1 && pageNumber <= totalPages) {
+      setCurrentPage(pageNumber);
+    }
+  };
+
+  const goToFirstPage = () => goToPage(1);
+  const goToLastPage = () => goToPage(totalPages);
+  const goToPrevPage = () => goToPage(currentPage - 1);
+  const goToNextPage = () => goToPage(currentPage + 1);
+
+  // Items per page handler
+  const handleItemsPerPageChange = (e) => {
+    const value = parseInt(e.target.value);
+    setItemsPerPage(value);
+    setCurrentPage(1); // Reset to first page when changing items per page
+  };
+
   // Reset sales filters function
   const resetSalesFilters = () => {
     setFilterDate('');
     setFilterCustomer('');
     setFilterDriverOrCar('');
     setFilterPaymentType('');
-    loadSales(1, false);
+    setCurrentPage(1); // Reset to first page
+    loadSales();
   };
-
-  // Pagination calculations
-  const displaySales = filteredSales.length > 0 ? filteredSales : safeSales;
-  const displayTotalPages = Math.ceil(displaySales.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const currentSales = displaySales.slice(startIndex, endIndex);
 
   // Dark mode effect
   useEffect(() => {
@@ -669,33 +627,6 @@ const removeWaslPhoto = async () => {
       localStorage.setItem("darkMode", "false");
     }
   }, [darkMode]);
-
-  // Server-side pagination handler
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
-      loadSales(newPage, false);
-    }
-  };
-
-  // Generate page numbers for pagination
-  const generatePageNumbers = () => {
-    const pages = [];
-    const maxVisiblePages = 5;
-    
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-    
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(i);
-    }
-    
-    return pages;
-  };
 
   // Calculate total amount
   useEffect(() => {
@@ -712,11 +643,9 @@ const removeWaslPhoto = async () => {
   // Product types with image icons
   const productTypes = [
     { id: 3, name: 'لم', icon: '20251022_233528 (1).png', category: 'ئەکسسوارات' },
-
     { id: 4, name: 'چەو', icon: '20251022_233850.png', category: 'ئەلیکترۆنی' },
-      { id: 1, name: 'بوحس', icon: '20251022_233721.png', category: 'ئەلیکترۆنی' },
+    { id: 1, name: 'بوحس', icon: '20251022_233721.png', category: 'ئەلیکترۆنی' },
     { id: 6, name: 'جەڕنوت', icon: '20251025_092911.png', category: 'ئەلیکترۆنی' },
-    
   ];
 
   // Function to get image URL
@@ -907,12 +836,11 @@ const removeWaslPhoto = async () => {
           price = block.chaw || '';
           break;
         case 'بوحس':
-          price = block.buhs|| '';
+          price = block.buhs || '';
           break;
         case 'جەڕنوت':
           price = block.jarnut || '';
           break;
-   
         default:
           price = '';
       }
@@ -1001,7 +929,7 @@ const removeWaslPhoto = async () => {
         );
 
         const updatedSale = response.data?.sale || response.data;
-        setAllSales(prev => prev.map(sale => sale.id === editingSale.id ? updatedSale : sale));
+        setSales(prev => prev.map(sale => sale.id === editingSale.id ? updatedSale : sale));
         setEditingSale(null);
         showAlert('فرۆشتن بە سەرکەوتوویی نوێکرایەوە', 'success');
       } else {
@@ -1012,12 +940,12 @@ const removeWaslPhoto = async () => {
         });
 
         const newSale = response.data?.sale || response.data;
-        setAllSales(prev => [...(Array.isArray(prev) ? prev : []), newSale]);
+        setSales(prev => [...(Array.isArray(prev) ? prev : []), newSale]);
         showAlert('فرۆشتن بە سەرکەوتوویی زیادکرا', 'success');
       }
 
       resetForm();
-      loadSales(1, false);
+      loadSales();
 
     } catch (error) {
       console.error('Error submitting sale:', error);
@@ -1136,7 +1064,7 @@ const removeWaslPhoto = async () => {
 
   // Delete sale from API
   const deleteSale = async (id) => {
-    const sale = allSales.find(s => s.id === id);
+    const sale = sales.find(s => s.id === id);
 
     const modal = document.createElement('div');
     modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
@@ -1206,7 +1134,7 @@ const removeWaslPhoto = async () => {
 
       try {
         await axios.delete(`http://127.0.0.1:8000/api/saleslm/${id}`);
-        setAllSales(prev => prev.filter(sale => sale.id !== id));
+        setSales(prev => prev.filter(sale => sale.id !== id));
         showAlert('فرۆشتن بە سەرکەوتوویی سڕایەوە ✅', 'success');
       } catch (error) {
         console.error('Error deleting sale:', error);
@@ -1259,7 +1187,7 @@ const removeWaslPhoto = async () => {
           }
         );
         const updatedSale = response.data?.sale || response.data;
-        setAllSales(prev => prev.map(sale => sale.id === editingSale.id ? updatedSale : sale));
+        setSales(prev => prev.map(sale => sale.id === editingSale.id ? updatedSale : sale));
         setEditingSale(null);
         showAlert('فرۆشتن بە سەرکەوتوویی نوێکرایەوە', 'success');
         
@@ -1271,13 +1199,13 @@ const removeWaslPhoto = async () => {
           },
         });
         const newSale = response.data?.sale || response.data;
-        setAllSales(prev => [...(Array.isArray(prev) ? prev : []), newSale]);
+        setSales(prev => [...(Array.isArray(prev) ? prev : []), newSale]);
         showAlert('فرۆشتن بە سەرکەوتوویی زیادکرا', 'success');
         
         setSelectedSaleForReceipt(newSale);
       }
 
-      await loadSales(1, false);
+      await loadSales();
 
       setTimeout(() => {
         if (editingSale) {
@@ -1310,7 +1238,7 @@ const removeWaslPhoto = async () => {
     }
   };
 
-   const handlePrintFormReceipt = () => {
+  const handlePrintFormReceipt = () => {
     if (!formData.product_type || !formData.customer_name?.trim()) {
       showAlert('تکایە سەرەتا زانیاریەکان پڕ بکەرەوە', 'warning');
       return;
@@ -1951,6 +1879,10 @@ const removeWaslPhoto = async () => {
     };
   }, []);
 
+  // Get current sales for pagination
+  const currentPageSales = getCurrentPageSales();
+  const displaySales = filteredSales.length > 0 ? filteredSales : safeSales;
+
   // Main JSX structure
   return (
     <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-50'} pt-[6em] lg:mr-[15em] transition-colors duration-300`}>
@@ -2482,7 +2414,6 @@ const removeWaslPhoto = async () => {
         </div>
       )}
 
-
       {/* 🖼️ Modal for Wasl Image Preview */}
       {showImageModal && (
         <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4">
@@ -2975,42 +2906,67 @@ const removeWaslPhoto = async () => {
                 </div>
 
                 {/* Gift Counter */}
-                <div className="space-y-2">
-                  <label className={`block text-sm font-semibold mb-2 transition-all duration-300 ${
-                    darkMode ? 'text-gray-200' : 'text-gray-700'
-                  }`}>
-                    دیاری
-                  </label>
-                  <div className="flex justify-between gap-2 mt-6 select-none">
-                    {/* ➖ Button */}
-                    <div
-                      onClick={() => setGift((prev) => Math.max(prev - 1, 0))}
-                      className={`flex-1 py-3 px-6 ${darkMode ? 'bg-gray-800' : 'bg-white'} border ${darkMode ? 'border-gray-700' : 'border-gray-200'} rounded-full font-bold ${darkMode ? 'text-gray-200' : 'text-gray-700'}
-                                 cursor-pointer hover:bg-red-500 hover:text-white hover:shadow-md 
-                                 active:scale-95 transition-all duration-300 text-center`}
-                    >
-                      −
-                    </div>
+              <div className="space-y-2">
+  <label className={`block text-sm font-semibold mb-2 transition-all duration-300 ${
+    darkMode ? 'text-gray-200' : 'text-gray-700'
+  }`}>
+    دیاری
+  </label>
+  
+  <div className="flex justify-between gap-3 mt-4 select-none">
+    {/* ➖ 减少按钮 */}
+    <button
+      type="button"
+      onClick={() => setGift((prev) => Math.max(prev - 1000, 0))}
+      disabled={gift <= 0}
+      className={`flex-1 py-3 px-4 sm:px-6 ${darkMode ? 'bg-gray-800' : 'bg-white'} border ${
+        darkMode ? 'border-gray-700' : 'border-gray-200'
+      } rounded-full font-bold ${
+        darkMode ? 'text-gray-200' : 'text-gray-700'
+      } cursor-pointer hover:bg-red-500 hover:text-white hover:shadow-md 
+      active:scale-95 transition-all duration-300 text-center
+      disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent ${
+        darkMode ? 'disabled:hover:text-gray-200' : 'disabled:hover:text-gray-700'
+      } disabled:hover:shadow-none`}
+      aria-label="کمکردنی دیاری"
+    >
+      −
+    </button>
 
-                    {/* Display Current Number */}
-                    <div
-                      className={`${darkMode ? 'text-gray-200' : 'text-gray-700'} ${darkMode ? 'bg-gray-800' : 'bg-white'} flex-1 py-3 px-6 border rounded-full font-extrabold 
-                                  ${darkMode ? 'border-gray-700' : 'border-gray-200'} text-center text-xl shadow-inner`}
-                    >
-                      {gift}
-                    </div>
+  
+    <div
+      className={`${darkMode ? 'text-gray-50' : 'text-gray-700'} ${
+        darkMode ? 'bg-gray-800' : 'bg-gray-50'
+      } flex-1 py-3 px-4 sm:px-6 border rounded-full font-extrabold 
+      ${darkMode ? 'border-gray-600' : 'border-gray-300'} 
+      text-center text-lg sm:text-xl shadow-inner min-w-[120px] flex items-center justify-center`}
+      aria-live="polite"
+      aria-label={`دیاری: ${formatNumber(gift)}`}
+    >
+      <span className="font-numeral" dir="ltr">
+        {formatNumber(gift)}
+      </span>
+    </div>
 
-                    {/* ➕ Button */}
-                    <div
-                      onClick={() => setGift((prev) => prev + 1)}
-                      className={`flex-1 py-3 px-6 ${darkMode ? 'bg-gray-800' : 'bg-white'} border ${darkMode ? 'border-gray-700' : 'border-gray-200'} rounded-full font-bold ${darkMode ? 'text-gray-200' : 'text-gray-700'}
-                                 cursor-pointer hover:bg-green-500 hover:text-white hover:shadow-md 
-                                 active:scale-95 transition-all duration-300 text-center`}
-                    >
-                      +
-                    </div>
-                  </div>
-                </div>
+   
+    <button
+      type="button"
+      onClick={() => setGift((prev) => prev + 1000)}
+      className={`flex-1 py-3 px-4 sm:px-6 ${darkMode ? 'bg-gray-800' : 'bg-white'} border ${
+        darkMode ? 'border-gray-700' : 'border-gray-200'
+      } rounded-full font-bold ${
+        darkMode ? 'text-gray-200' : 'text-gray-700'
+      } cursor-pointer hover:bg-green-500 hover:text-white hover:shadow-md 
+      active:scale-95 transition-all duration-300 text-center`}
+      aria-label="زیادکردنی دیاری"
+    >
+      +
+    </button>
+  </div>
+  
+  {/* 快捷选项（可选添加） */}
+
+</div>
 
                 {/* Wasl Photo Preview - FIXED */}
                
@@ -3566,15 +3522,15 @@ const removeWaslPhoto = async () => {
               <h3 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-800'} flex items-center space-x-3 space-x-reverse`}>
                 <span>💰</span>
                 <span>لیستی فرۆشتنەکان</span>
-                {isLoadingMore && (
-                  <span className="text-sm text-green-500 animate-pulse">(بارکردنی زیاتر...)</span>
-                )}
               </h3>
-              <div className={`px-4 py-2 rounded-xl ${darkMode ? 'bg-green-900/50 text-green-300' : 'bg-green-100 text-green-700'} font-medium`}>
-                {safeSales.length} فرۆشتن
-                {hasMore && !isLoadingMore && (
-                  <span className="text-xs block mt-1">📚 زیاتر هەیە...</span>
-                )}
+              <div className="flex items-center gap-4">
+                <div className={`px-4 py-2 rounded-xl ${darkMode ? 'bg-green-900/50 text-green-300' : 'bg-green-100 text-green-700'} font-medium`}>
+                  {displaySales.length} فرۆشتن
+                </div>
+                {/* Pagination Info */}
+                <div className={`px-3 py-2 rounded-lg text-sm ${darkMode ? 'bg-blue-900/30 text-blue-300' : 'bg-blue-100 text-blue-700'}`}>
+                  پەڕە {currentPage} لە {totalPages}
+                </div>
               </div>
             </div>
 
@@ -3609,10 +3565,32 @@ const removeWaslPhoto = async () => {
                 </div>
 
                 {/* Customer Filter */}
-          
+                <div className="group">
+                  <label className={`block text-sm font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-700'} mb-2`}>
+                    ناوی کڕیار
+                  </label>
+                  <input
+                    type="text"
+                    value={filterCustomer}
+                    onChange={(e) => setFilterCustomer(e.target.value)}
+                    className={`w-full p-3 text-sm rounded-xl border-2 ${darkMode ? 'border-gray-600 bg-gray-800 text-white' : 'border-gray-300 bg-white text-gray-900'} focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all duration-300`}
+                    placeholder="ناوی کڕیار بنووسە"
+                  />
+                </div>
 
                 {/* Driver Name and Car Number Filter */}
-       
+                <div className="group">
+                  <label className={`block text-sm font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-700'} mb-2`}>
+                    گەڕان بە شۆفێر یان ژمارەی سەیارە
+                  </label>
+                  <input
+                    type="text"
+                    value={filterDriverOrCar}
+                    onChange={(e) => setFilterDriverOrCar(e.target.value)}
+                    className={`w-full p-3 text-sm rounded-xl border-2 ${darkMode ? 'border-gray-600 bg-gray-800 text-white' : 'border-gray-300 bg-white text-gray-900'} focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all duration-300`}
+                    placeholder="ناوی شۆفێر یان ژمارەی سەیارە بنووسە"
+                  />
+                </div>
 
                 {/* Payment Type Filter */}
                 <div className="group">
@@ -3631,31 +3609,8 @@ const removeWaslPhoto = async () => {
                 </div>
               </div>
 
-                       <div className="group">
-                  <label className={`block text-sm font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-700'} mb-2`}>
-                    گەڕان بە شۆفێر یان ژمارەی سەیارە
-                  </label>
-                  <input
-                    type="text"
-                    value={filterDriverOrCar}
-                    onChange={(e) => setFilterDriverOrCar(e.target.value)}
-                    className={`w-full p-3 text-sm rounded-xl border-2 ${darkMode ? 'border-gray-600 bg-gray-800 text-white' : 'border-gray-300 bg-white text-gray-900'} focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all duration-300`}
-                    placeholder="ناوی شۆفێر یان ژمارەی سەیارە بنووسە"
-                  />
-                </div>
-
-                    <div className="group">
-                  <label className={`block text-sm font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-700'} mb-2`}>
-                    ناوی کڕیار
-                  </label>
-                  <input
-                    type="text"
-                    value={filterCustomer}
-                    onChange={(e) => setFilterCustomer(e.target.value)}
-                    className={`w-full p-3 text-sm rounded-xl border-2 ${darkMode ? 'border-gray-600 bg-gray-800 text-white' : 'border-gray-300 bg-white text-gray-900'} focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all duration-300`}
-                    placeholder="ناوی کڕیار بنووسە"
-                  />
-                </div>
+              {/* Items Per Page Selector */}
+              
 
               {/* Active Filters Display */}
               {(filterDate || filterCustomer || filterDriverOrCar || filterPaymentType) && (
@@ -3717,33 +3672,28 @@ const removeWaslPhoto = async () => {
             </div>
           </div>
           
-          {/* Sales Table with Auto Load */}
-          {isLoadingSales ? (
-            <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600"></div>
-            </div>
-          ) : (
-            <div 
-              ref={tableContainerRef}
-              className="overflow-x-auto dark:border-gray-700 max-h-[600px] overflow-y-auto"
-            >
-              <table className="w-full">
-                <thead className="sticky top-0 z-10">
-                  <tr className={`${darkMode ? 'bg-gray-700' : 'bg-gray-50'} ${darkMode ? 'text-gray-100' : 'text-gray-900'} border-b dark:border-gray-600`}>
-                    <th className="p-4 text-right text-sm font-bold">جۆری کاڵا</th>
-                    <th className="px-6 text-right text-sm font-bold">کڕیار</th>
-                    <th className="p-4 text-right text-sm font-bold">جۆری پارەدان</th>
-                    <th className="p-4 text-right text-sm font-bold">شۆفێر</th>
-                    <th className="px-6 text-right text-sm font-bold">بڕ</th>
-                    <th className="p-4 text-right text-sm font-bold">نرخ</th>
-                    <th className="p-4 text-right text-sm font-bold">کۆی گشتی</th>
-                    <th className="p-4 text-right text-sm font-bold hidden lg:table-cell">بەروار</th>
-                    <th className="p-4 text-right text-sm font-bold  lg:table-cell">زنجیرە</th>
-                    <th className="px-6 text-right text-sm font-bold">کردارەکان</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentSales.map(sale => (
+          {/* Sales Table - Paginated sales */}
+          <div 
+            className="overflow-x-auto dark:border-gray-700 max-h-[600px] overflow-y-auto"
+          >
+            <table className="w-full">
+              <thead className="sticky top-0 z-10">
+                <tr className={`${darkMode ? 'bg-gray-700' : 'bg-gray-50'} ${darkMode ? 'text-gray-100' : 'text-gray-900'} border-b dark:border-gray-600`}>
+                  <th className="p-4 text-right text-sm font-bold">جۆری کاڵا</th>
+                  <th className="px-6 text-right text-sm font-bold">کڕیار</th>
+                  <th className="p-4 text-right text-sm font-bold">جۆری پارەدان</th>
+                  <th className="p-4 text-right text-sm font-bold">شۆفێر</th>
+                  <th className="px-6 text-right text-sm font-bold">بڕ</th>
+                  <th className="p-4 text-right text-sm font-bold">نرخ</th>
+                  <th className="p-4 text-right text-sm font-bold">کۆی گشتی</th>
+                  <th className="p-4 text-right text-sm font-bold hidden lg:table-cell">بەروار</th>
+                  <th className="p-4 text-right text-sm font-bold  lg:table-cell">زنجیرە</th>
+                  <th className="px-6 text-right text-sm font-bold">کردارەکان</th>
+                </tr>
+              </thead>
+              <tbody>
+                {currentPageSales.length > 0 ? (
+                  currentPageSales.map(sale => (
                     <tr key={sale.id} className={`border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all duration-300`}>
                       {/* Product Type Column */}
                       <td className="p-4">
@@ -3917,171 +3867,185 @@ const removeWaslPhoto = async () => {
                         </div>
                       </td>
                     </tr>
-                  ))}
-                  
-                  {/* Loading More Indicator */}
-                  {isLoadingMore && (
-                    <tr>
-                      <td colSpan="10" className="p-4 text-center">
-                        <div className="flex items-center justify-center space-x-3 space-x-reverse">
-                          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
-                          <span className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                            بارکردنی فرۆشتنەکانی تر...
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-
-                  {/* End of Data Indicator */}
-                  {!hasMore && safeSales.length > 0 && (
-                    <tr>
-                      <td colSpan="10" className="p-6 text-center">
-                        <div className={`py-4 rounded-xl ${darkMode ? 'bg-blue-900/20' : 'bg-blue-50'} border ${darkMode ? 'border-blue-700' : 'border-blue-200'}`}>
-                          <span className={`text-sm ${darkMode ? 'text-blue-300' : 'text-blue-600'}`}>
-                            🎉 هەموو فرۆشتنەکان بارکران!
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-
-                  {/* No Data Indicator */}
-                  {safeSales.length === 0 && !isLoadingSales && (
-                    <tr>
-                      <td colSpan="10" className="p-8 text-center">
-                        <div className={`py-8 rounded-xl ${darkMode ? 'bg-gray-700' : 'bg-gray-100'} border ${darkMode ? 'border-gray-600' : 'border-gray-300'}`}>
-                          <span className={`text-lg ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-                            📝 هیچ فرۆشتنێک بوونی نییە
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-
-              {/* Auto Load More Trigger */}
-              <div ref={observerRef} className="h-10 flex items-center justify-center">
-                {isLoadingMore && (
-                  <div className="py-4">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
-                  </div>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="10" className="p-8 text-center">
+                      <div className={`py-8 rounded-xl ${darkMode ? 'bg-gray-700' : 'bg-gray-100'} border ${darkMode ? 'border-gray-600' : 'border-gray-300'}`}>
+                        <span className={`text-lg ${darkMode ? 'text-gray-300' : 'text-gray-500'}`}>
+                          📝 هیچ فرۆشتنێک بوونی نییە
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
                 )}
-              </div>
-            </div>
-          )}
+              </tbody>
+            </table>
+          </div>
 
-          {/* SERVER-SIDE PAGINATION: Pagination Controls */}
+          {/* Pagination Controls */}
           {totalPages > 1 && (
             <div className="p-6 border-t dark:border-gray-700">
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                {/* Page Info */}
-                <div className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                  نیشاندانی {safeSales.length} لە {totalItems} فرۆشتن
+              <div className="mt-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                
+                 
                 </div>
+                
+                <div className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                 
+                 
+                  نیشاندان: 
+                  
+                   <select
+                    value={itemsPerPage}
+                    onChange={handleItemsPerPageChange}
+                    className={`p-2  mr-6 ml-4 text-sm rounded-lg border ${darkMode ? 'border-gray-600 bg-gray-800 text-white' : 'border-gray-300 bg-white text-gray-900'}`}
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                  
+                  {Math.min((currentPage - 1) * itemsPerPage + 1, displaySales.length)}-
 
-                {/* Pagination Controls */}
-                <div className="flex items-center space-x-2 space-x-reverse">
-                  {/* First Page */}
+                  
+                  {Math.min(currentPage * itemsPerPage, displaySales.length)} لە {displaySales.length} تۆمار
+                </div>
+              </div>
+                
+                <div className="flex items-center gap-2">
+                  {/* First Page Button */}
                   <button
-                    onClick={() => handlePageChange(1)}
+                    onClick={goToFirstPage}
                     disabled={currentPage === 1}
-                    className={`p-2 rounded-lg transition-all duration-300 ${
-                      currentPage === 1
-                        ? 'opacity-50 cursor-not-allowed'
-                        : darkMode
-                          ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    className={`p-2 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+                      darkMode 
+                        ? currentPage === 1 
+                          ? 'bg-gray-700 text-gray-500 cursor-not-allowed' 
+                          : 'bg-gray-600 text-gray-200 hover:bg-gray-500'
+                        : currentPage === 1 
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
+                    title="پەڕەی یەکەم"
                   >
                     ⏮️
                   </button>
 
-                  {/* Previous Page */}
+                  {/* Previous Page Button */}
                   <button
-                    onClick={() => handlePageChange(currentPage - 1)}
+                    onClick={goToPrevPage}
                     disabled={currentPage === 1}
-                    className={`p-2 rounded-lg transition-all duration-300 ${
-                      currentPage === 1
-                        ? 'opacity-50 cursor-not-allowed'
-                        : darkMode
-                          ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    className={`p-2 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+                      darkMode 
+                        ? currentPage === 1 
+                          ? 'bg-gray-700 text-gray-500 cursor-not-allowed' 
+                          : 'bg-gray-600 text-gray-200 hover:bg-gray-500'
+                        : currentPage === 1 
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
+                    title="پەڕەی پێشوو"
                   >
                     ◀️
                   </button>
 
                   {/* Page Numbers */}
-                  {generatePageNumbers().map(page => (
-                    <button
-                      key={page}
-                      onClick={() => handlePageChange(page)}
-                      className={`px-3 py-1 rounded-lg transition-all duration-300 ${
-                        page === currentPage
-                          ? darkMode
-                            ? 'bg-green-600 text-white'
-                            : 'bg-green-500 text-white'
-                          : darkMode
-                            ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => goToPage(pageNum)}
+                          className={`w-10 h-10 flex items-center justify-center rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+                            currentPage === pageNum
+                              ? darkMode
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-blue-500 text-white'
+                              : darkMode
+                                ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+                    
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <span className={`px-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                        ...
+                      </span>
+                    )}
+                    
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <button
+                        onClick={() => goToPage(totalPages)}
+                        className={`w-10 h-10 flex items-center justify-center rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+                          currentPage === totalPages
+                            ? darkMode
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-blue-500 text-white'
+                            : darkMode
+                              ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        {totalPages}
+                      </button>
+                    )}
+                  </div>
 
-                  {/* Next Page */}
+                  {/* Next Page Button */}
                   <button
-                    onClick={() => handlePageChange(currentPage + 1)}
+                    onClick={goToNextPage}
                     disabled={currentPage === totalPages}
-                    className={`p-2 rounded-lg transition-all duration-300 ${
-                      currentPage === totalPages
-                        ? 'opacity-50 cursor-not-allowed'
-                        : darkMode
-                          ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    className={`p-2 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+                      darkMode 
+                        ? currentPage === totalPages 
+                          ? 'bg-gray-700 text-gray-500 cursor-not-allowed' 
+                          : 'bg-gray-600 text-gray-200 hover:bg-gray-500'
+                        : currentPage === totalPages 
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
+                    title="پەڕەی دواتر"
                   >
                     ▶️
                   </button>
 
-                  {/* Last Page */}
+                  {/* Last Page Button */}
                   <button
-                    onClick={() => handlePageChange(totalPages)}
+                    onClick={goToLastPage}
                     disabled={currentPage === totalPages}
-                    className={`p-2 rounded-lg transition-all duration-300 ${
-                      currentPage === totalPages
-                        ? 'opacity-50 cursor-not-allowed'
-                        : darkMode
-                          ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                    className={`p-2 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+                      darkMode 
+                        ? currentPage === totalPages 
+                          ? 'bg-gray-700 text-gray-500 cursor-not-allowed' 
+                          : 'bg-gray-600 text-gray-200 hover:bg-gray-500'
+                        : currentPage === totalPages 
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
+                    title="پەڕەی کۆتایی"
                   >
                     ⏭️
                   </button>
-                </div>
-
-                {/* Items Per Page Selector */}
-                <div className="flex items-center space-x-2 space-x-reverse">
-                  <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-                    فرۆشتن لە هەر پەڕەیەک:
-                  </span>
-                  <select
-                    value={itemsPerPage}
-                    onChange={(e) => setItemsPerPage(Number(e.target.value))}
-                    className={`p-2 rounded-lg border ${
-                      darkMode
-                        ? 'bg-gray-700 border-gray-600 text-white'
-                        : 'bg-white border-gray-300 text-gray-900'
-                    }`}
-                  >
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                  </select>
                 </div>
               </div>
             </div>

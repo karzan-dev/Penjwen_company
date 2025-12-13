@@ -19,7 +19,7 @@ import SettingsLM from "./components/dashboard/nav/settinglm";
 import ExpenseFormLM from "./components/L_M/expensesLM";
 import SalesFormLM from "./components/L_M/sellesLM";
 import Reports from "./components/dashboard/report";
-
+import ReportLM from "./components/L_M/reportLM";
 function LoadingScreen() {
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-gray-100 dark:bg-gray-900 z-[9999]">
@@ -214,7 +214,7 @@ function AppContent() {
           element={
             token ? (
               user && user.rule === 3 ? (
-                <div>ReportsLM Page (To be created)</div>
+                <div><ReportLM/> </div>
               ) : (
                 <div><Reports /></div>
               )
@@ -255,7 +255,7 @@ function AppContent() {
         />
         <Route
           path="/reportsLM"
-          element={token ? <div>ReportsLM Page</div> : <Navigate to="/" />}
+          element={token ? <div><ReportLM/></div> : <Navigate to="/" />}
         />
 
         {/* Catch all route */}

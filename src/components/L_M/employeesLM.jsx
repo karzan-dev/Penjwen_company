@@ -220,7 +220,7 @@ const EmployeesLM = ({ user }) => {
     fetchEmployees: useCallback(async () => {
       try {
         setLoading(true);
-        const res = await axios.get('http://127.0.0.1:8000/api/employeeslm');
+        const res = await axios.get('https://bloks-lms.ct.ws/index.php/api/employeeslm');
         if (Array.isArray(res.data)) {
           setEmployees(res.data.sort((a, b) => b.id - a.id));
         }
