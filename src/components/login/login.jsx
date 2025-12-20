@@ -6,22 +6,17 @@ export default function Login() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("https://bloks-and-lms.rf.gd/api/profiles", {
-      headers: {
-        Accept: "application/json",
-      },
-    })
+    fetch("/api/profiles")          // ✅ /api/... بۆ Vercel proxy
       .then((res) => {
-        if (!res.ok) {
-          throw new Error("Failed to fetch data");
-        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
       .then((data) => {
-        setProfiles(data);
-        setLoading(false);
+        setProfiles(data);          // ✅ state نوێ بکە
+        setLoading(false);          // ✅ loading کۆتایی
       })
       .catch((err) => {
+        console.error("FETCH ERROR:", err);
         setError(err.message);
         setLoading(false);
       });
@@ -34,7 +29,7 @@ export default function Login() {
     <div style={{ padding: "20px" }}>
       <h2>Profiles List</h2>
 
-      <table border="1" cellPadding="10" cellSpacing="0" width="100%">
+      <table border="1" cellPadding="10" width="100%">
         <thead>
           <tr>
             <th>ID</th>
