@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://bloks-and-lms.rf.gd/api/:path*"
+      "destination": "https://bloks-and-lms.rf.gd/public/api/:path*"
     }
   ]
 }
